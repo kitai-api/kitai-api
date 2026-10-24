@@ -1,3 +1,4 @@
+import io
 import json
 import urllib.request
 
@@ -106,6 +107,34 @@ def test_base_url_rejects_invalid_port(monkeypatch):
     monkeypatch.setenv("KITAI_BASE_URL", "https://api.kitai-api.ru:notaport")
     with pytest.raises(server._ConfigError):
         server._base_url()
+
+
+def test_base_url_rejects_percent_encoded_host(monkeypatch):
+    monkeypatch.setenv("KITAI_BASE_URL", "https://api%0A.kitai-api.ru")
+    with pytest.raises(server._ConfigError):
+        server._base_url()
+
+
+def test_base_url_rejects_non_ascii_host(monkeypatch):
+    monkeypatch.setenv("KITAI_BASE_URL", "https://китай-апи.рф")
+    with pytest.raises(server._ConfigError):
+        server._base_url()
+
+
+def test_base_url_rejects_invalid_ipv6(monkeypatch):
+    monkeypatch.setenv("KITAI_BASE_URL", "https://[::1")
+    with pytest.raises(server._ConfigError):
+        server._base_url()
+
+
+def test_read_body_truncates_large_response():
+    body = server._read_body(io.BytesIO(b"x" * (server.MAX_RESPONSE_BYTES + 10)))
+    assert body.endswith(f"[response truncated at {server.MAX_RESPONSE_BYTES} bytes]")
+    assert len(body) < server.MAX_RESPONSE_BYTES + 100
+
+
+def test_read_body_keeps_small_response():
+    assert server._read_body(io.BytesIO(b"hello")) == "hello"
 
 
 def test_redirects_are_refused():

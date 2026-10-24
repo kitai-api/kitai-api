@@ -111,7 +111,7 @@ Claude Code:
 ```bash
 claude mcp add kitai-api \
   --env KITAI_API_KEY=sk-kitai-your-key \
-  -- uvx --from "git+https://github.com/kitai-api/kitai-api.git@main#subdirectory=mcp" kitai-api-mcp
+  -- uvx --from "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp" kitai-api-mcp
 ```
 
 Claude Desktop, Cursor and VS Code configs: [mcp/README.md](mcp/README.md).

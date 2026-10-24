@@ -24,6 +24,7 @@ from mcp.server.mcpserver import MCPServer
 DEFAULT_BASE_URL = "https://api.kitai-api.ru"
 DEFAULT_MODEL = "deepseek-v4-flash"
 USER_AGENT = "kitai-api-mcp/1.0"
+MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 
 class _ConfigError(ValueError):
@@ -59,11 +60,19 @@ def _base_url() -> str:
     if not raw or any(ord(ch) < 32 for ch in raw):
         raise _ConfigError("KITAI_BASE_URL is empty or contains control characters")
 
-    parsed = urllib.parse.urlsplit(raw)
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+    except ValueError as exc:
+        raise _ConfigError("KITAI_BASE_URL is not a valid URL") from exc
+
     if parsed.scheme.lower() != "https":
         raise _ConfigError("KITAI_BASE_URL must use the https:// scheme")
     if not parsed.hostname:
         raise _ConfigError("KITAI_BASE_URL must include a host")
+    if not parsed.hostname.isascii():
+        raise _ConfigError("KITAI_BASE_URL host must be ASCII; use punycode for an IDN")
+    if "%" in parsed.hostname:
+        raise _ConfigError("KITAI_BASE_URL host must not be percent-encoded")
     if parsed.username is not None or parsed.password is not None:
         raise _ConfigError("KITAI_BASE_URL must not include a username or password")
     if parsed.query or parsed.fragment:
@@ -78,6 +87,17 @@ def _base_url() -> str:
 
 def _api_key() -> str:
     return os.environ.get("KITAI_API_KEY", "").strip()
+
+
+def _read_body(response: Any, limit: int = MAX_RESPONSE_BYTES) -> str:
+    """Read at most ``limit`` bytes so a misbehaving endpoint cannot exhaust memory."""
+
+    raw = response.read(limit + 1)
+    truncated = len(raw) > limit
+    text = raw[:limit].decode("utf-8", errors="replace")
+    if truncated:
+        text += f"\n\n[response truncated at {limit} bytes]"
+    return text
 
 
 def _http_request(path: str, payload: dict[str, Any] | None = None) -> tuple[int, str]:
@@ -111,12 +131,11 @@ def _http_request(path: str, payload: dict[str, Any] | None = None) -> tuple[int
 
     try:
         with opener.open(request, timeout=300) as response:
-            return response.status, response.read().decode("utf-8", errors="replace")
+            return response.status, _read_body(response)
     except _RedirectRefused as exc:
         return 0, str(exc)
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        return exc.code, body
+        return exc.code, _read_body(exc)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         return 0, f"Request failed: {exc}"
 

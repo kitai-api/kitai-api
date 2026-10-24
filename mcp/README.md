@@ -11,6 +11,8 @@ Two tools:
 
 The server is a client: it only calls `https://api.kitai-api.ru/v1`. It has no access to the Китай-API backend and contains no service code.
 
+The commands below pin the `v1.0.0` tag, so an update to `main` cannot change what you install. Replace `v1.0.0` with a newer tag when one is released.
+
 ## Requirements
 
 - Python 3.11+
@@ -24,7 +26,7 @@ The server is a client: it only calls `https://api.kitai-api.ru/v1`. It has no a
 ```bash
 claude mcp add kitai-api \
   --env KITAI_API_KEY=sk-kitai-your-key \
-  -- uvx --from "git+https://github.com/kitai-api/kitai-api.git@main#subdirectory=mcp" kitai-api-mcp
+  -- uvx --from "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp" kitai-api-mcp
 ```
 
 ### Claude Desktop
@@ -38,7 +40,7 @@ Add this to `claude_desktop_config.json` (macOS: `~/Library/Application Support/
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/kitai-api/kitai-api.git@main#subdirectory=mcp",
+        "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp",
         "kitai-api-mcp"
       ],
       "env": {
@@ -60,7 +62,7 @@ Add to `~/.cursor/mcp.json`:
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/kitai-api/kitai-api.git@main#subdirectory=mcp",
+        "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp",
         "kitai-api-mcp"
       ],
       "env": {
@@ -83,7 +85,7 @@ Add to `.vscode/mcp.json` in the workspace:
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/kitai-api/kitai-api.git@main#subdirectory=mcp",
+        "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp",
         "kitai-api-mcp"
       ],
       "env": {
@@ -108,7 +110,7 @@ KITAI_API_KEY=sk-kitai-your-key uv run kitai-api-mcp
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `KITAI_API_KEY` | — | Key from the console. Required. |
-| `KITAI_BASE_URL` | `https://api.kitai-api.ru` | API base URL. Must be HTTPS; redirects are refused. |
+| `KITAI_BASE_URL` | `https://api.kitai-api.ru` | API base URL. Must be HTTPS with an ASCII host; redirects are refused. |
 | `KITAI_DEFAULT_MODEL` | `deepseek-v4-flash` | Model used when `kitai_chat` gets no model. |
 
 ## Example session
