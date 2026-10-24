@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Китай-API support
+    url: https://t.me/SkynetAIbiz_bot
+    about: Account, billing, invoices and model availability.
+  - name: Security report
+    url: https://github.com/kitai-api/kitai-api/blob/main/SECURITY.md
+    about: Please report vulnerabilities privately, not in a public issue.

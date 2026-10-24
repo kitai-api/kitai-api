@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Китай-API — демо</title>
+<style>
+  :root{
+    --red:#e60000;
+    --red-dark:#a80000;
+    --gold:#c8a24a;
+    --cream:#f6e7bd;
+    --ink:#08080a;
+    --text:#f5f5f7;
+    --muted:#8b8b91;
+    --line:rgba(255,255,255,.10);
+    --line-strong:rgba(255,255,255,.18);
+    --mono:"SF Mono","Menlo","Consolas","Liberation Mono",monospace;
+    --sans:"Helvetica Neue","Helvetica","Arial",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--ink)}
+  body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiased}
+
+  .stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--ink)}
+
+  /* ---------- background ---------- */
+  .bg{position:absolute;inset:0;pointer-events:none}
+  .bg .grid{
+    position:absolute;inset:-80px;
+    background-image:
+      linear-gradient(rgba(255,255,255,.032) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.032) 1px, transparent 1px);
+    background-size:80px 80px;
+    mask-image:radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 78%);
+  }
+  .bg .glow-a{position:absolute;left:-260px;top:-300px;width:1100px;height:1100px;
+    background:radial-gradient(circle, rgba(230,0,0,.20), transparent 62%);filter:blur(10px)}
+  .bg .glow-b{position:absolute;right:-300px;bottom:-380px;width:1200px;height:1200px;
+    background:radial-gradient(circle, rgba(200,162,74,.10), transparent 60%);filter:blur(14px)}
+  .bg .vignette{position:absolute;inset:0;
+    background:radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,.62) 100%)}
+  .bg .noise{position:absolute;inset:0;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
+
+  /* ---------- chrome ---------- */
+  .hdr{position:absolute;left:72px;top:54px;display:flex;align-items:center;gap:14px;opacity:.62;z-index:20}
+  .hdr .seal{width:34px;height:34px}
+  .hdr .name{font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .hdr .name span{color:var(--muted);font-weight:400;margin-left:9px;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+  .wmark{position:absolute;right:72px;bottom:48px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.34);z-index:20}
+  .seal{display:block}
+
+  /* ---------- scenes ---------- */
+  .scene{position:absolute;inset:0;opacity:0;pointer-events:none;
+    transition:opacity .7s cubic-bezier(.4,0,.2,1), transform .7s cubic-bezier(.4,0,.2,1);
+    transform:translateY(18px)}
+  .scene.active{opacity:1;transform:none}
+
+  .eyebrow{font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:var(--red);
+    font-weight:600;margin-bottom:18px}
+  h2{font-size:72px;line-height:1.04;letter-spacing:-.035em;font-weight:600}
+  h2 .red{color:var(--red)}
+  h2 .dim{color:var(--muted)}
+  .lead{font-size:24px;line-height:1.45;color:var(--muted);font-weight:400}
+  .anim{opacity:0;transform:translateY(22px);
+    transition:opacity .75s cubic-bezier(.2,.8,.2,1), transform .75s cubic-bezier(.2,.8,.2,1);
+    transition-delay:var(--d,0s)}
+  .scene.active .anim{opacity:1;transform:none}
+
+  /* ---------- s1 intro ---------- */
+  .s1{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .s1 .mark{width:168px;height:168px;margin-bottom:34px;filter:drop-shadow(0 24px 60px rgba(230,0,0,.28))}
+  .s1 h1{font-size:104px;font-weight:600;letter-spacing:-.045em;line-height:1}
+  .s1 .tag{margin-top:22px;font-size:34px;color:#d9d9de;letter-spacing:-.01em}
+  .s1 .families{margin-top:26px;font-size:17px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .s1 .families b{color:rgba(255,255,255,.78);font-weight:500}
+  .s1 .line{position:absolute;left:50%;top:50%;width:1px;height:420px;background:linear-gradient(transparent, rgba(230,0,0,.55), transparent);transform:translate(-50%,-50%);opacity:.35}
+
+  /* ---------- s2 one key ---------- */
+  .s2{padding:150px 0 0 140px}
+  .s2 .head{max-width:760px}
+  .s2 .accounts{position:absolute;left:140px;top:470px;display:grid;grid-template-columns:repeat(5,180px);gap:14px}
+  .acc{height:104px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);
+    padding:18px 20px;opacity:0;transform:translateY(16px);
+    animation:none}
+  .s2.active .acc{animation:accIn .55s cubic-bezier(.2,.8,.2,1) both, accOut .8s 3.35s forwards;
+    animation-delay:calc(var(--i)*.07s + .10s), calc(var(--i)*.03s + 3.35s)}
+  .acc .v{font-size:19px;font-weight:600}
+  .acc .k{margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.06em}
+  .acc .k b{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:8px;vertical-align:1px}
+  @keyframes accIn{to{opacity:1;transform:none}}
+  @keyframes accOut{to{opacity:0;transform:translate(640px,190px) scale(.55);filter:blur(7px)}}
+
+  .keycard{position:absolute;right:150px;top:468px;width:660px;height:300px;border-radius:20px;
+    border:1px solid rgba(230,0,0,.45);
+    background:
+      radial-gradient(120% 150% at 10% 0%, rgba(230,0,0,.20), transparent 55%),
+      linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+    box-shadow:0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.10);
+    padding:38px 44px;opacity:0;transform:translateY(24px) scale(.96)}
+  .s2.active .keycard{animation:keyIn .8s 3.45s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes keyIn{to{opacity:1;transform:none}}
+  .keycard .top{display:flex;align-items:center;gap:12px;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .keycard .top i{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 18px rgba(230,0,0,.8)}
+  .keycard .value{margin-top:34px;font-family:var(--mono);font-size:40px;letter-spacing:.02em;color:var(--cream)}
+  .keycard .meta{margin-top:30px;display:flex;gap:30px;font-size:19px;color:#cfcfd4}
+  .keycard .meta span{display:flex;align-items:center;gap:9px}
+  .keycard .meta b{width:5px;height:5px;border-radius:50%;background:var(--gold);display:inline-block}
+  .s2 .foot{position:absolute;left:140px;bottom:150px;font-size:25px;color:var(--muted)}
+  .s2 .foot b{color:var(--text);font-weight:500}
+
+  /* ---------- s3 code ---------- */
+  .s3{padding:132px 120px 0 120px}
+  .s3 .head{display:flex;align-items:flex-end;justify-content:space-between}
+  .s3 .head h2{max-width:900px}
+  .s3 .chips{display:flex;gap:10px;margin-bottom:12px}
+  .chip{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#cfcfd4;
+    border:1px solid var(--line-strong);border-radius:999px;padding:10px 16px;background:rgba(255,255,255,.03)}
+  .terminal{position:absolute;left:120px;top:400px;width:1250px;height:520px;border-radius:16px;
+    border:1px solid var(--line-strong);background:linear-gradient(180deg,#0d0d10,#0a0a0c);
+    box-shadow:0 50px 140px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}
+  .term-bar{height:54px;display:flex;align-items:center;gap:9px;padding:0 20px;border-bottom:1px solid var(--line)}
+  .term-bar i{width:11px;height:11px;border-radius:50%;background:#3a3a3f}
+  .term-bar i:nth-child(1){background:#ff5f57}.term-bar i:nth-child(2){background:#febc2e}.term-bar i:nth-child(3){background:#28c840}
+  .term-bar span{margin-left:14px;font-size:13px;color:var(--muted);letter-spacing:.08em}
+  .term-bar .ok{margin-left:auto;font-family:var(--mono);font-size:12px;color:#7ee2a8;
+    border:1px solid rgba(126,226,168,.25);background:rgba(126,226,168,.06);padding:5px 10px;border-radius:6px}
+  .term-body{padding:30px 34px;font-family:var(--mono);font-size:21px;line-height:1.62;color:#d7d7dc}
+  .term-body .line{display:block;opacity:0;transform:translateY(5px);white-space:pre}
+  .s3.active .term-body .line{animation:lineIn .22s ease forwards;animation-delay:calc(var(--i)*.13s + .35s)}
+  @keyframes lineIn{to{opacity:1;transform:none}}
+  .term-body .p{color:var(--red)}
+  .term-body .cmd{color:#fff}
+  .term-body .flag{color:var(--gold)}
+  .term-body .str{color:#9fd6a8}
+  .term-body .json{color:#9fb8d6}
+  .term-body .key{color:var(--cream)}
+  .term-body .muted{color:#6f6f76}
+  .cursor{display:inline-block;width:10px;height:22px;background:var(--red);margin-left:4px;vertical-align:-3px;
+    animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  .s3 .side{position:absolute;right:120px;top:430px;width:390px;display:flex;flex-direction:column;gap:14px}
+  .side .item{border:1px solid var(--line);border-radius:12px;padding:20px 22px;background:rgba(255,255,255,.025);
+    opacity:0;transform:translateY(16px);animation:none}
+  .s3.active .side .item{animation:accIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*.12s + .8s)}
+  .side .item b{display:block;font-size:20px;font-weight:600;margin-bottom:6px}
+  .side .item span{font-size:16px;color:var(--muted);line-height:1.4}
+
+  /* ---------- s4 models ---------- */
+  .s4{padding:130px 120px 0 120px}
+  .s4 .head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:48px}
+  .s4 .head h2{max-width:980px}
+  .s4 .head .note{font-size:18px;color:var(--muted);text-align:right;line-height:1.5}
+  .models{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .mcard{position:relative;height:260px;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    background:linear-gradient(165deg, rgba(255,255,255,.04), rgba(255,255,255,.012));
+    padding:24px 24px;opacity:0;transform:translateY(20px)}
+  .s4.active .mcard{animation:accIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*.06s + .25s)}
+  .mcard .glyph{position:absolute;right:14px;bottom:-22px;font-size:150px;line-height:1;font-weight:700;
+    color:rgba(255,255,255,.055);font-family:"PingFang SC","Songti SC",serif}
+  .mcard .vendor{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .mcard .name{margin-top:10px;font-size:31px;font-weight:600;letter-spacing:-.02em}
+  .mcard .sub{margin-top:8px;font-size:15px;color:#a9a9b0}
+  .mcard .dot{position:absolute;left:24px;bottom:24px;width:7px;height:7px;border-radius:50%;background:var(--red);
+    box-shadow:0 0 14px rgba(230,0,0,.7)}
+  .s4 .foot{margin-top:34px;display:flex;justify-content:space-between;align-items:center;
+    font-size:17px;color:var(--muted);letter-spacing:.02em}
+  .s4 .foot b{color:#d9d9de;font-weight:500}
+
+  /* ---------- s5 router ---------- */
+  .s5{padding:130px 120px 0 120px}
+  .s5 .head{max-width:900px}
+  .s5 .diagram{position:absolute;left:0;top:360px;width:1920px;height:600px}
+  .wires{position:absolute;inset:0;width:1920px;height:600px}
+  .wires path{fill:none;stroke:rgba(255,255,255,.14);stroke-width:2;stroke-dasharray:8 10;
+    animation:dash 18s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-360}}
+  .node{position:absolute;border:1px solid var(--line-strong);border-radius:14px;
+    background:linear-gradient(165deg, rgba(255,255,255,.05), rgba(255,255,255,.015));
+    box-shadow:0 24px 70px rgba(0,0,0,.45)}
+  .req{left:120px;top:250px;width:350px;height:132px;padding:22px 24px}
+  .req .t{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .req .v{margin-top:12px;font-family:var(--mono);font-size:16px;color:var(--cream)}
+  .req .m{margin-top:10px;font-size:14px;color:var(--muted)}
+  .router{left:760px;top:222px;width:400px;height:188px;padding:24px 28px;border-color:rgba(230,0,0,.45);
+    background:radial-gradient(120% 140% at 20% 0%, rgba(230,0,0,.20), transparent 58%),
+      linear-gradient(165deg, rgba(255,255,255,.05), rgba(255,255,255,.015))}
+  .router .seal{width:42px;height:42px;margin-bottom:12px}
+  .router .t{font-size:26px;font-weight:600;letter-spacing:-.02em}
+  .router .m{margin-top:7px;font-size:15px;color:var(--muted)}
+  .prov{width:330px;height:104px;padding:20px 22px;left:1470px}
+  .prov .t{font-size:20px;font-weight:600}
+  .prov .m{margin-top:7px;font-size:14px;color:var(--muted)}
+  .prov.p1{top:150px}.prov.p2{top:348px}.prov.p3{top:546px}
+  .prov .state{margin-top:8px;font-family:var(--mono);font-size:12px;color:#7ee2a8}
+  .prov .bad{display:none;color:#ff8c8c}
+  .prov.fail{border-color:rgba(230,0,0,.45);opacity:.55}
+  .prov.fail .ok{display:none}
+  .prov.fail .bad{display:inline}
+  .packet{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--red);
+    box-shadow:0 0 18px rgba(230,0,0,.9);offset-rotate:0deg;opacity:0}
+  .s5.active .packet{animation:travel 2.2s linear infinite}
+  .s5.active .packet.alt{animation-delay:3.3s}
+  .s5.active.failed .pkt-1{animation:none;opacity:0}
+  @keyframes travel{0%{offset-distance:0%;opacity:0}8%{opacity:1}85%{opacity:1}100%{offset-distance:100%;opacity:0}}
+  .pkt-1{offset-path:path("M 470 316 L 760 316")}
+  .pkt-2{offset-path:path("M 1160 316 L 1470 202")}
+  .pkt-3{offset-path:path("M 1160 316 L 1470 400")}
+  .fail-mark{position:absolute;left:1298px;top:242px;width:34px;height:34px;border-radius:50%;
+    border:2px solid rgba(230,0,0,.8);color:#ff8c8c;display:flex;align-items:center;justify-content:center;
+    font-size:22px;font-family:var(--mono);opacity:0;background:rgba(10,10,12,.9)}
+  .s5.active .fail-mark{animation:failIn .4s 3.1s forwards}
+  @keyframes failIn{to{opacity:1}}
+  .s5 .foot{position:absolute;left:120px;bottom:110px;font-size:23px;color:var(--muted)}
+  .s5 .foot b{color:var(--text);font-weight:500}
+
+  /* ---------- s6 payments ---------- */
+  .s6{padding:140px 120px 0 120px}
+  .s6 .head{max-width:900px}
+  .s6 .wrap{display:grid;grid-template-columns:720px 1fr;gap:90px;margin-top:64px;align-items:start}
+  .invoice{position:relative;height:430px;border-radius:16px;border:1px solid var(--line-strong);
+    background:linear-gradient(165deg, rgba(255,255,255,.06), rgba(255,255,255,.018));
+    box-shadow:0 40px 120px rgba(0,0,0,.5);padding:34px 38px;overflow:hidden}
+  .invoice:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--red)}
+  .invoice .doc-t{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .invoice .doc-h{margin-top:14px;font-size:34px;font-weight:600;letter-spacing:-.02em}
+  .invoice .rows{margin-top:30px;display:flex;flex-direction:column;gap:14px;padding-right:150px}
+  .invoice .row{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;
+    font-size:17px;color:#b9b9c0}
+  .invoice .row b{color:var(--text);font-weight:500}
+  .invoice .total{margin-top:26px;display:flex;justify-content:space-between;align-items:flex-end;padding-right:150px}
+  .invoice .total span{font-size:15px;color:var(--muted)}
+  .invoice .total b{font-size:38px;font-weight:600;letter-spacing:-.02em}
+  .invoice .stamp{position:absolute;right:26px;bottom:26px;width:112px;height:112px;border-radius:50%;
+    border:2px solid rgba(200,162,74,.55);color:rgba(200,162,74,.85);display:flex;align-items:center;justify-content:center;
+    text-align:center;font-size:12px;letter-spacing:.12em;text-transform:uppercase;transform:rotate(-12deg);line-height:1.4}
+  .paylist{display:flex;flex-direction:column;gap:18px;padding-top:6px}
+  .pay{display:flex;gap:20px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;
+    padding:22px 24px;background:rgba(255,255,255,.022)}
+  .pay .ic{flex:0 0 46px;height:46px;border-radius:12px;border:1px solid rgba(230,0,0,.35);
+    background:rgba(230,0,0,.10);display:flex;align-items:center;justify-content:center;
+    font-size:20px;color:#ffb3b3;font-family:var(--mono)}
+  .pay b{display:block;font-size:21px;font-weight:600;margin-bottom:5px}
+  .pay span{font-size:16px;color:var(--muted);line-height:1.4}
+  .s6 .legal{position:absolute;left:120px;bottom:96px;font-size:14px;color:#6f6f76}
+
+  /* ---------- s7 mcp ---------- */
+  .s7{padding:132px 120px 0 120px}
+  .s7 .head{max-width:980px}
+  .s7 .cmdbox{position:absolute;left:120px;top:360px;width:1080px;border-radius:16px;border:1px solid var(--line-strong);
+    background:linear-gradient(180deg,#0d0d10,#0a0a0c);box-shadow:0 50px 140px rgba(0,0,0,.55);overflow:hidden}
+  .s7 .cmdbar{height:52px;display:flex;align-items:center;gap:9px;padding:0 20px;border-bottom:1px solid var(--line)}
+  .s7 .cmdbar i{width:10px;height:10px;border-radius:50%;background:#3a3a3f}
+  .s7 .cmdbar i:nth-child(1){background:#ff5f57}.s7 .cmdbar i:nth-child(2){background:#febc2e}.s7 .cmdbar i:nth-child(3){background:#28c840}
+  .s7 .cmdbar span{margin-left:12px;font-size:12px;color:var(--muted);letter-spacing:.1em}
+  .s7 .cmd{padding:28px 32px;font-family:var(--mono);font-size:17px;line-height:1.6;color:#d7d7dc;white-space:pre-wrap}
+  .s7 .cmd .p{color:var(--red)}.s7 .cmd .flag{color:var(--gold)}.s7 .cmd .str{color:#9fd6a8}.s7 .cmd .muted{color:#6f6f76}
+  .s7 .tools{position:absolute;right:120px;top:360px;width:520px;display:flex;flex-direction:column;gap:16px}
+  .tool{border:1px solid var(--line);border-radius:14px;padding:24px 26px;background:rgba(255,255,255,.025)}
+  .tool .n{font-family:var(--mono);font-size:21px;color:var(--cream)}
+  .tool .d{margin-top:9px;font-size:16px;color:var(--muted);line-height:1.45}
+  .s7 .clients{position:absolute;left:120px;top:660px;display:flex;gap:10px;align-items:center}
+  .s7 .client-label{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-right:8px}
+  .s7 .trust{position:absolute;left:120px;top:740px;font-size:17px;color:var(--muted)}
+  .client{font-size:14px;letter-spacing:.05em;color:#cfcfd4;border:1px solid var(--line-strong);
+    border-radius:999px;padding:10px 16px;background:rgba(255,255,255,.03)}
+
+  /* ---------- s8 outro ---------- */
+  .s8{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .s8 .mark{width:140px;height:140px;margin-bottom:30px}
+  .s8 h2{font-size:88px}
+  .s8 .tag{margin-top:18px;font-size:30px;color:#d9d9de}
+  .s8 .url{margin-top:44px;font-size:52px;font-weight:600;letter-spacing:-.02em;color:var(--red)}
+  .s8 .gh{margin-top:14px;font-family:var(--mono);font-size:20px;color:var(--muted)}
+  .s8 .last{margin-top:34px;font-size:17px;letter-spacing:.16em;text-transform:uppercase;color:#8b8b91}
+
+  .fadeout{position:absolute;inset:0;background:#000;opacity:0;z-index:60;pointer-events:none;
+    transition:opacity .9s ease}
+  .fadeout.on{opacity:1}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="seal" viewBox="0 0 48 48">
+    <rect x="1" y="1" width="46" height="46" rx="4" fill="#e60000"/>
+    <g stroke="#c8a24a" stroke-width="1.2" opacity=".9" fill="none">
+      <path d="M12 12 24 24M36 12 24 24M12 36 24 24M36 36 24 24M12 12h24M12 36h24M12 12v24M36 12v24M24 9v30M9 24h30"/>
+    </g>
+    <g fill="#f6e7bd">
+      <circle cx="12" cy="12" r="2.6"/><circle cx="36" cy="12" r="2.6"/>
+      <circle cx="12" cy="36" r="2.6"/><circle cx="36" cy="36" r="2.6"/>
+      <circle cx="24" cy="24" r="3.4"/>
+      <circle cx="24" cy="9" r="1.7"/><circle cx="24" cy="39" r="1.7"/>
+      <circle cx="9" cy="24" r="1.7"/><circle cx="39" cy="24" r="1.7"/>
+    </g>
+  </symbol>
+</svg>
+
+<div class="stage" id="stage">
+  <div class="bg">
+    <div class="grid"></div>
+    <div class="glow-a"></div>
+    <div class="glow-b"></div>
+    <div class="vignette"></div>
+    <div class="noise"></div>
+  </div>
+
+  <div class="hdr">
+    <svg class="seal"><use href="#seal"/></svg>
+    <div class="name">Китай-API<span>API Router</span></div>
+  </div>
+  <div class="wmark">kitai-api.ru</div>
+
+  <!-- 1 -->
+  <section class="scene s1" id="s1">
+    <div class="line"></div>
+    <svg class="mark anim" style="--d:.15s"><use href="#seal"/></svg>
+    <h1 class="anim" style="--d:.42s">Китай-API</h1>
+    <p class="tag anim" style="--d:.68s">Все ключевые ИИ — по одному ключу</p>
+    <p class="families anim" style="--d:.95s"><b>DeepSeek</b> · Qwen · GLM · Kimi · MiMo · Hunyuan · <b>Claude</b> · GPT · Gemini · Grok</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="scene s2" id="s2">
+    <div class="head">
+      <p class="eyebrow anim">Подключение</p>
+      <h2 class="anim" style="--d:.12s">Десять аккаунтов.<br><span class="red">Один ключ.</span></h2>
+    </div>
+    <div class="accounts">
+      <div class="acc" style="--i:0"><div class="v">DeepSeek</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:1"><div class="v">Qwen</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:2"><div class="v">GLM</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:3"><div class="v">Kimi</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:4"><div class="v">MiMo</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:5"><div class="v">Hunyuan</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:6"><div class="v">Claude</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:7"><div class="v">GPT</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:8"><div class="v">Gemini</div><div class="k"><b></b>sk-••••••••</div></div>
+      <div class="acc" style="--i:9"><div class="v">Grok</div><div class="k"><b></b>sk-••••••••</div></div>
+    </div>
+    <div class="keycard">
+      <div class="top"><i></i>Ключ Китай-API</div>
+      <div class="value">sk-kitai-••••••••</div>
+      <div class="meta"><span><b></b>один баланс</span><span><b></b>весь каталог</span><span><b></b>один API</span></div>
+    </div>
+    <p class="foot anim" style="--d:1.2s">Один API вместо десяти аккаунтов</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="scene s3" id="s3">
+    <div class="head">
+      <div>
+        <p class="eyebrow anim">Совместимость</p>
+        <h2 class="anim" style="--d:.1s">Меняется одна строка.<br><span class="dim">Остальной код работает.</span></h2>
+      </div>
+      <div class="chips anim" style="--d:.3s">
+        <span class="chip">OpenAI SDK</span><span class="chip">Streaming</span><span class="chip">Usage</span>
+      </div>
+    </div>
+    <div class="terminal">
+      <div class="term-bar"><i></i><i></i><i></i><span>terminal — kitai-api</span><span class="ok">200 OK · 0.8 s</span></div>
+      <div class="term-body">
+        <span class="line" style="--i:0"><span class="p">$</span> <span class="cmd">curl</span> <span class="str">https://api.kitai-api.ru/v1/chat/completions</span> <span class="flag">\</span></span>
+        <span class="line" style="--i:1">    <span class="flag">-H</span> <span class="str">"Authorization: Bearer sk-kitai-•••"</span> <span class="flag">\</span></span>
+        <span class="line" style="--i:2">    <span class="flag">-d</span> <span class="str">'{"model":"deepseek-v4-flash",</span></span>
+        <span class="line" style="--i:3"><span class="str">         "messages":[{"role":"user","content":"Привет"}]}'</span></span>
+        <span class="line" style="--i:4"> </span>
+        <span class="line" style="--i:5"><span class="json">{"choices":[{"message":{"content":"Привет! Чем помочь?"}}],</span></span>
+        <span class="line" style="--i:6"><span class="json"> "usage":{"prompt_tokens":12,"completion_tokens":8}}</span><span class="cursor"></span></span>
+      </div>
+    </div>
+    <div class="side">
+      <div class="item" style="--i:0"><b>base_url</b><span>Один адрес для всего каталога</span></div>
+      <div class="item" style="--i:1"><b>model</b><span>ID модели — одна строка</span></div>
+      <div class="item" style="--i:2"><b>stream</b><span>Ответ по частям, как в OpenAI</span></div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="scene s4" id="s4">
+    <div class="head">
+      <div>
+        <p class="eyebrow anim">Каталог</p>
+        <h2 class="anim" style="--d:.1s">Весь каталог<br><span class="red">в одном API.</span></h2>
+      </div>
+      <p class="note anim" style="--d:.25s">Китайские и западные модели.<br>Один ключ, один баланс.</p>
+    </div>
+    <div class="models">
+      <div class="mcard" style="--i:0"><div class="glyph">深</div><div class="vendor">DeepSeek</div><div class="name">DeepSeek</div><div class="sub">V4 Flash · V4 Pro</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:1"><div class="glyph">问</div><div class="vendor">Alibaba</div><div class="name">Qwen</div><div class="sub">3.8 Max · 3.8 Flash</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:2"><div class="glyph">智</div><div class="vendor">Zhipu</div><div class="name">GLM</div><div class="sub">5.3 · 5.3 Flash</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:3"><div class="glyph">月</div><div class="vendor">Moonshot</div><div class="name">Kimi</div><div class="sub">K3</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:4"><div class="glyph">米</div><div class="vendor">Xiaomi</div><div class="name">MiMo</div><div class="sub">V2.6 Pro · Flash</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:5"><div class="glyph">腾</div><div class="vendor">Tencent</div><div class="name">Hunyuan</div><div class="sub">Hunyuan 4 · Preview</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:6"><div class="glyph">A</div><div class="vendor">Anthropic</div><div class="name">Claude</div><div class="sub">Opus 5 · Sonnet 5</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:7"><div class="glyph">O</div><div class="vendor">OpenAI</div><div class="name">GPT</div><div class="sub">GPT-6 Sol · Astra</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:8"><div class="glyph">G</div><div class="vendor">Google</div><div class="name">Gemini</div><div class="sub">3.8 Flash · 3.1 Pro</div><div class="dot"></div></div>
+      <div class="mcard" style="--i:9"><div class="glyph">X</div><div class="vendor">xAI</div><div class="name">Grok</div><div class="sub">4.7 · 4.6</div><div class="dot"></div></div>
+    </div>
+    <div class="foot"><span><b>Больше 30 моделей</b> на шлюзе</span><span>живой статус каждой — на сайте</span></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="scene s5" id="s5">
+    <div class="head">
+      <p class="eyebrow anim">Надёжность</p>
+      <h2 class="anim" style="--d:.1s">Маршрутизация<br><span class="red">без простоя.</span></h2>
+    </div>
+    <div class="diagram">
+      <svg class="wires" viewBox="0 0 1920 600">
+        <path d="M 470 316 L 760 316"/>
+        <path d="M 1160 316 L 1470 202"/>
+        <path d="M 1160 316 L 1470 400"/>
+        <path d="M 1160 316 L 1470 598"/>
+      </svg>
+      <div class="node req">
+        <div class="t">Ваш запрос</div>
+        <div class="v">POST /v1/chat/completions</div>
+        <div class="m">OpenAI-совместимый формат</div>
+      </div>
+      <div class="node router">
+        <svg class="seal"><use href="#seal"/></svg>
+        <div class="t">Китай-API Router</div>
+        <div class="m">цена · доступность · резерв</div>
+      </div>
+      <div class="node prov p1"><div class="t">Основной канал</div><div class="m">провайдер модели</div><div class="state ok">● доступен</div><div class="state bad">● сбой</div></div>
+      <div class="node prov p2"><div class="t">Резерв 1</div><div class="m">вторая площадка</div><div class="state">● доступен</div></div>
+      <div class="node prov p3"><div class="t">Резерв 2</div><div class="m">третья площадка</div><div class="state">● доступен</div></div>
+      <div class="fail-mark">×</div>
+      <div class="packet pkt-1"></div>
+      <div class="packet pkt-3 alt"></div>
+    </div>
+    <p class="foot anim" style="--d:.5s">При сбое провайдера запрос уходит в резерв — <b>без ошибки у клиента</b></p>
+  </section>
+
+  <!-- 6 -->
+  <section class="scene s6" id="s6">
+    <div class="head">
+      <p class="eyebrow anim">Оплата</p>
+      <h2 class="anim" style="--d:.1s">Рубли. Документы.<br><span class="dim">Без валютных карт.</span></h2>
+    </div>
+    <div class="wrap">
+      <div class="invoice anim" style="--d:.25s">
+        <div class="doc-t">Для юрлиц и ИП</div>
+        <div class="doc-h">Счёт на оплату</div>
+        <div class="rows">
+          <div class="row"><span>Оплата</span><b>карта РФ · СБП · счёт</b></div>
+          <div class="row"><span>НДС</span><b>22%</b></div>
+          <div class="row"><span>Минимальная сумма счёта</span><b>5 000 ₽</b></div>
+          <div class="row"><span>Закрывающие документы</span><b>УПД 5.03 · ЭДО</b></div>
+        </div>
+        <div class="total"><span>Баланс зачисляется после оплаты</span><b>₽</b></div>
+        <div class="stamp">Документы<br>для бухгалтерии</div>
+      </div>
+      <div class="paylist">
+        <div class="pay anim" style="--d:.45s"><div class="ic">₽</div><div><b>Карта РФ и СБП</b><span>Пополнение в рублях, без конвертации</span></div></div>
+        <div class="pay anim" style="--d:.6s"><div class="ic">✓</div><div><b>УПД 5.03 и акт сверки</b><span>Каждый месяц, через ЭДО или на бумаге</span></div></div>
+        <div class="pay anim" style="--d:.75s"><div class="ic">↗</div><div><b>Договор и индивидуальные условия</b><span>Для больших объёмов и корпоративных клиентов</span></div></div>
+      </div>
+    </div>
+    <p class="legal anim" style="--d:.9s">Оператор — ООО «Торговый Дом Мир Машин»</p>
+  </section>
+
+  <!-- 7 -->
+  <section class="scene s7" id="s7">
+    <div class="head">
+      <p class="eyebrow anim">Агенты</p>
+      <h2 class="anim" style="--d:.1s">MCP-коннектор.<br><span class="red">Одна команда.</span></h2>
+    </div>
+    <div class="cmdbox anim" style="--d:.25s">
+      <div class="cmdbar"><i></i><i></i><i></i><span>terminal — claude code</span></div>
+      <div class="cmd"><span class="p">$</span> claude mcp add kitai-api <span class="flag">\</span>
+    <span class="flag">--env</span> KITAI_API_KEY=sk-kitai-••• <span class="flag">\</span>
+    <span class="flag">--</span> uvx <span class="flag">--from</span> <span class="str">"git+https://github.com/kitai-api/kitai-api.git#subdirectory=mcp"</span> kitai-api-mcp</div>
+    </div>
+    <div class="tools">
+      <div class="tool anim" style="--d:.45s"><div class="n">kitai_chat</div><div class="d">Запрос к любой модели каталога и ответ с расходом токенов</div></div>
+      <div class="tool anim" style="--d:.6s"><div class="n">kitai_models</div><div class="d">Список ID, доступных текущему ключу</div></div>
+    </div>
+    <div class="clients anim" style="--d:.8s">
+      <span class="client-label">Клиенты</span>
+      <span class="client">Claude Code</span><span class="client">Claude Desktop</span><span class="client">Cursor</span><span class="client">VS Code</span>
+    </div>
+    <p class="trust anim" style="--d:.95s">Ключ остаётся на вашей машине. Коннектор работает только с публичным API.</p>
+  </section>
+
+  <!-- 8 -->
+  <section class="scene s8" id="s8">
+    <svg class="mark anim" style="--d:.1s"><use href="#seal"/></svg>
+    <h2 class="anim" style="--d:.3s">Китай-API</h2>
+    <p class="tag anim" style="--d:.5s">Все ключевые ИИ — по одному ключу</p>
+    <p class="url anim" style="--d:.75s">kitai-api.ru</p>
+    <p class="gh anim" style="--d:.9s">github.com/kitai-api/kitai-api</p>
+    <p class="last anim" style="--d:1.1s">Первый запрос — за пять минут</p>
+  </section>
+
+  <div class="fadeout" id="fadeout"></div>
+</div>
+
+<script>
+  // Scene timeline in seconds. Scenes overlap by 0.7 s for a crossfade.
+  const timeline = [
+    ["s1",   0.0,  5.6],
+    ["s2",   5.0, 13.6],
+    ["s3",  13.0, 22.6],
+    ["s4",  22.0, 31.6],
+    ["s5",  31.0, 39.6],
+    ["s6",  39.0, 47.6],
+    ["s7",  47.0, 54.6],
+    ["s8",  54.0, 60.0],
+  ];
+  const LEAD_IN = 1.2;
+  const t0 = performance.now() + LEAD_IN * 1000;
+  const nodes = new Map(timeline.map(([id]) => [id, document.getElementById(id)]));
+  const fadeout = document.getElementById("fadeout");
+  const s5 = document.getElementById("s5");
+  const primary = document.querySelector(".prov.p1");
+
+  function tick(now) {
+    const t = (now - t0) / 1000;
+    for (const [id, start, end] of timeline) {
+      nodes.get(id).classList.toggle("active", t >= start && t < end);
+    }
+    if (t >= 34.1) {
+      s5.classList.add("failed");
+      primary.classList.add("fail");
+    }
+    fadeout.classList.toggle("on", t >= 59.3);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+</script>
+</body>
+</html>

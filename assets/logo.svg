@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Китай-API">
+  <rect x="1" y="1" width="46" height="46" rx="4" fill="#e60000"/>
+  <g stroke="#c8a24a" stroke-width="1.2" opacity=".9" fill="none">
+    <path d="M12 12 24 24M36 12 24 24M12 36 24 24M36 36 24 24M12 12h24M12 36h24M12 12v24M36 12v24M24 9v30M9 24h30"/>
+  </g>
+  <g fill="#f6e7bd">
+    <circle cx="12" cy="12" r="2.6"/>
+    <circle cx="36" cy="12" r="2.6"/>
+    <circle cx="12" cy="36" r="2.6"/>
+    <circle cx="36" cy="36" r="2.6"/>
+    <circle cx="24" cy="24" r="3.4"/>
+    <circle cx="24" cy="9" r="1.7"/>
+    <circle cx="24" cy="39" r="1.7"/>
+    <circle cx="9" cy="24" r="1.7"/>
+    <circle cx="39" cy="24" r="1.7"/>
+  </g>
+</svg>

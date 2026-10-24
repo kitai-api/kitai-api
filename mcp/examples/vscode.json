@@ -1,0 +1,16 @@
+{
+  "servers": {
+    "kitai-api": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/kitai-api/kitai-api.git@main#subdirectory=mcp",
+        "kitai-api-mcp"
+      ],
+      "env": {
+        "KITAI_API_KEY": "sk-kitai-your-key"
+      }
+    }
+  }
+}
