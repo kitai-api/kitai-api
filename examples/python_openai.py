@@ -1,20 +1,24 @@
 """One request through the OpenAI SDK.
 
 Install: pip install openai
-Run:     KITAI_API_KEY=sk-kitai-... python python_openai.py
+Run after injecting KITAI_API_KEY: python python_openai.py
 """
 
 import os
 
 from openai import OpenAI
 
+key = os.environ.get("KITAI_API_KEY", "").strip()
+if not key or key == "sk-kitai-your-key":
+    raise SystemExit("Set KITAI_API_KEY to a real key from https://app.kitai-api.ru")
+
 client = OpenAI(
     base_url="https://api.kitai-api.ru/v1",
-    api_key=os.environ["KITAI_API_KEY"],
+    api_key=key,
 )
 
 answer = client.chat.completions.create(
-    model="deepseek-v4-flash",
+    model=os.environ.get("KITAI_MODEL", "deepseek-v4-flash"),
     messages=[
         {"role": "system", "content": "Answer briefly."},
         {"role": "user", "content": "Compare two delivery tariffs."},
