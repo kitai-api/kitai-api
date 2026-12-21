@@ -6,7 +6,7 @@ No. It is an independent gateway. It is not an official partner, representative 
 
 ## Which models are available?
 
-More than 30 models across Chinese and Western families: DeepSeek, Qwen, GLM, Kimi, MiMo, Hunyuan, Claude, GPT, Gemini and Grok, plus image generation. The current list with IDs is in [models.md](models.md) and on the [site](https://kitai-api.ru/models.html).
+The catalog includes Chinese and Western model families, such as DeepSeek, Qwen, GLM, Kimi, MiMo, Hunyuan, Claude, GPT, Gemini and Grok, plus image generation. See [example IDs](models.md) and the [live catalog](https://kitai-api.ru/models.html).
 
 ## How do I pay?
 
@@ -19,6 +19,10 @@ Details: [kitai-api.ru/business.html](https://kitai-api.ru/business.html).
 ## Do I need a foreign card or a VPN?
 
 No foreign card is required. The service is designed for customers in Russia and bills in rubles.
+
+## Can I try the AI without creating an API key?
+
+Yes. Sign in at [app.kitai-api.ru](https://app.kitai-api.ru) and open the web chat. The web chat and API use the same account balance. API keys are needed for external applications, SDKs and MCP.
 
 ## Is the API compatible with OpenAI?
 

@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: The commit hash, release tag or the output of `uvx ... kitai-api-mcp --version` if available.
+      description: The commit hash or release tag used to install the connector.
   - type: dropdown
     id: client
     attributes:

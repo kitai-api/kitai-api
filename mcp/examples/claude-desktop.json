@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp",
+        "git+https://github.com/kitai-api/kitai-api.git@58cd0a8d6e667f042f02913255b6f8f55e950e95#subdirectory=mcp",
         "kitai-api-mcp"
       ],
       "env": {

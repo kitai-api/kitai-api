@@ -1,6 +1,6 @@
 # Быстрый старт
 
-Короткий путь от нуля до рабочего запроса.
+Короткий путь от нуля до рабочего запроса. Хотите просто попробовать ИИ? [Откройте веб-чат](https://app.kitai-api.ru) после регистрации — ключ не нужен. Эта инструкция предназначена для интеграции через API.
 
 ## 1. Аккаунт и ключ
 
@@ -9,6 +9,8 @@
 - Ключ начинается с `sk-kitai-` и показывается один раз.
 - Храните его в менеджере секретов или переменной окружения.
 - Для каждого сервиса лучше выпускать отдельный ключ и ставить на него лимит расходов.
+
+Не вводите реальный ключ в команды, попадающие в историю терминала. Файл .env сам по себе не загружается примерами: передавайте переменную окружения через менеджер секретов или приватную настройку. При утечке отзовите ключ и выпустите новый.
 
 ## 2. Адрес и авторизация
 
@@ -22,11 +24,14 @@ Content-Type: application/json
 
 ## 3. Первый запрос
 
-```bash
-export KITAI_API_KEY="sk-kitai-your-key"
+Bash: введите ключ (ввод скрыт). Запрос тарифицируется по текущей цене.
 
-curl https://api.kitai-api.ru/v1/chat/completions \
-  -H "Authorization: Bearer ${KITAI_API_KEY}" \
+```bash
+read -rs KITAI_API_KEY; export KITAI_API_KEY
+
+printf 'Authorization: Bearer %s\n' "$KITAI_API_KEY" | \
+  curl --disable --fail-with-body --proto '=https' https://api.kitai-api.ru/v1/chat/completions \
+  -H @- \
   -H "Content-Type: application/json" \
   -d '{"model":"deepseek-v4-flash","messages":[{"role":"user","content":"Привет"}]}'
 ```

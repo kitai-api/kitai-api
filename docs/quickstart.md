@@ -1,6 +1,6 @@
 # Quickstart
 
-The short path from zero to a working request.
+The short path from zero to a working API request. To try the AI without code, [open the web console](https://app.kitai-api.ru) and use the chat after registration; no API key is needed for web chat.
 
 ## 1. Account and key
 
@@ -9,6 +9,8 @@ Create an account at [app.kitai-api.ru](https://app.kitai-api.ru), open the **Ke
 - The key starts with `sk-kitai-` and is shown once.
 - Store it in a secret manager or an environment variable.
 - Use a separate key for each service and set a spend limit on each key.
+
+Do not paste real keys into commands saved to shell history. The examples do not auto-load .env: inject the environment variable using a secret manager or private configuration. Revoke and reissue a leaked key.
 
 ## 2. Endpoint and authentication
 
@@ -22,11 +24,14 @@ The request and response format matches OpenAI Chat Completions. If a project al
 
 ## 3. First request
 
-```bash
-export KITAI_API_KEY="sk-kitai-your-key"
+Bash: enter the key without echoing it. Requests are billed at the current rate.
 
-curl https://api.kitai-api.ru/v1/chat/completions \
-  -H "Authorization: Bearer ${KITAI_API_KEY}" \
+```bash
+read -rs KITAI_API_KEY; export KITAI_API_KEY
+
+printf 'Authorization: Bearer %s\n' "$KITAI_API_KEY" | \
+  curl --disable --fail-with-body --proto '=https' https://api.kitai-api.ru/v1/chat/completions \
+  -H @- \
   -H "Content-Type: application/json" \
   -d '{"model":"deepseek-v4-flash","messages":[{"role":"user","content":"Hello"}]}'
 ```
