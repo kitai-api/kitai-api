@@ -1,17 +1,17 @@
 # Китай-API MCP server
 
-A small [Model Context Protocol](https://modelcontextprotocol.io) server that lets an agent call any model from the Китай-API catalog through one OpenAI-compatible endpoint.
+A small [Model Context Protocol](https://modelcontextprotocol.io) server that lets an agent call available chat models from the Китай-API catalog through the public OpenAI-compatible endpoint.
 
 Two tools:
 
 | Tool | What it does |
 | --- | --- |
-| `kitai_chat` | Sends a prompt to a model and returns the answer with token usage. |
+| `kitai_chat` | Sends a prompt to an available chat model and returns the answer with token usage. |
 | `kitai_models` | Lists the model IDs available to the current key. |
 
 The server is a client: it only calls `https://api.kitai-api.ru/v1`. It has no access to the Китай-API backend and contains no service code.
 
-The commands below pin the `v1.0.0` tag, so an update to `main` cannot change what you install. Replace `v1.0.0` with a newer tag when one is released.
+The commands below install the 1.0.1 credential-handling update at an immutable Git commit. Updating main cannot change that installed source. Review a new commit or official release before upgrading.
 
 ## Requirements
 
@@ -23,15 +23,18 @@ The commands below pin the `v1.0.0` tag, so an update to `main` cannot change wh
 
 ### Claude Code
 
+First load a dedicated key into your environment (Bash example; the input is hidden). The client may persist the value in its private MCP configuration.
+
 ```bash
+read -rs KITAI_API_KEY; export KITAI_API_KEY
 claude mcp add kitai-api \
-  --env KITAI_API_KEY=sk-kitai-your-key \
-  -- uvx --from "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp" kitai-api-mcp
+  --env KITAI_API_KEY="$KITAI_API_KEY" \
+  -- uvx --from "git+https://github.com/kitai-api/kitai-api.git@58cd0a8d6e667f042f02913255b6f8f55e950e95#subdirectory=mcp" kitai-api-mcp
 ```
 
 ### Claude Desktop
 
-Add this to `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`, Windows: `%APPDATA%\Claude\claude_desktop_config.json`):
+Add this configuration with your own dedicated key to the private `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`, Windows: `%APPDATA%\Claude\claude_desktop_config.json`):
 
 ```json
 {
@@ -40,7 +43,7 @@ Add this to `claude_desktop_config.json` (macOS: `~/Library/Application Support/
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp",
+        "git+https://github.com/kitai-api/kitai-api.git@58cd0a8d6e667f042f02913255b6f8f55e950e95#subdirectory=mcp",
         "kitai-api-mcp"
       ],
       "env": {
@@ -53,7 +56,7 @@ Add this to `claude_desktop_config.json` (macOS: `~/Library/Application Support/
 
 ### Cursor
 
-Add to `~/.cursor/mcp.json`:
+Add to your private `~/.cursor/mcp.json`:
 
 ```json
 {
@@ -62,7 +65,7 @@ Add to `~/.cursor/mcp.json`:
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp",
+        "git+https://github.com/kitai-api/kitai-api.git@58cd0a8d6e667f042f02913255b6f8f55e950e95#subdirectory=mcp",
         "kitai-api-mcp"
       ],
       "env": {
@@ -75,7 +78,7 @@ Add to `~/.cursor/mcp.json`:
 
 ### VS Code
 
-Add to `.vscode/mcp.json` in the workspace:
+Add to private/user-specific MCP configuration in VS Code. If using a workspace `.vscode/mcp.json`, keep it untracked and never share actual keys:
 
 ```json
 {
@@ -85,7 +88,7 @@ Add to `.vscode/mcp.json` in the workspace:
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/kitai-api/kitai-api.git@v1.0.0#subdirectory=mcp",
+        "git+https://github.com/kitai-api/kitai-api.git@58cd0a8d6e667f042f02913255b6f8f55e950e95#subdirectory=mcp",
         "kitai-api-mcp"
       ],
       "env": {
@@ -101,8 +104,9 @@ Add to `.vscode/mcp.json` in the workspace:
 ```bash
 git clone https://github.com/kitai-api/kitai-api.git
 cd kitai-api/mcp
-uv sync
-KITAI_API_KEY=sk-kitai-your-key uv run kitai-api-mcp
+uv sync --locked
+read -rs KITAI_API_KEY; export KITAI_API_KEY
+uv run --locked kitai-api-mcp
 ```
 
 ## Environment variables
@@ -110,7 +114,7 @@ KITAI_API_KEY=sk-kitai-your-key uv run kitai-api-mcp
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `KITAI_API_KEY` | — | Key from the console. Required. |
-| `KITAI_BASE_URL` | `https://api.kitai-api.ru` | API base URL. Must be HTTPS with an ASCII host; redirects are refused. |
+| `KITAI_BASE_URL` | `https://api.kitai-api.ru` | Only the official HTTPS origin is accepted; an optional /v1 suffix is normalized. Redirects are refused. |
 | `KITAI_DEFAULT_MODEL` | `deepseek-v4-flash` | Model used when `kitai_chat` gets no model. |
 
 ## Example session
@@ -131,8 +135,11 @@ uv sync --extra dev
 uv run pytest
 ```
 
-## Security
+## Security and credentials
 
-- The key is read from the environment and sent only to `api.kitai-api.ru`.
-- Do not commit keys, configs with real keys, or logs containing them.
-- Revoke a leaked key in the console immediately and issue a new one.
+- The key is read from the process environment on each request. It is not accepted as a tool argument or placed in a prompt, URL or JSON request body.
+- Only `https://api.kitai-api.ru` is allowed. No redirects are followed.
+- A missing, placeholder or malformed key fails locally before a request is sent. API authentication errors are returned without retrying.
+- The client masks exact occurrences of its configured key in returned HTTP bodies. Do not treat this as protection against every possible secret disclosure.
+- JSON examples use placeholders. MCP hosts can keep credentials in plaintext; use a secret manager or private config, a separate per-integration key, and a spend limit. Never commit configs containing real keys. Revoke and reissue a leaked key.
+- See [SECURITY.md](../SECURITY.md) for private vulnerability reporting.

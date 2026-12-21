@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
-import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -23,7 +23,7 @@ from mcp.server.mcpserver import MCPServer
 
 DEFAULT_BASE_URL = "https://api.kitai-api.ru"
 DEFAULT_MODEL = "deepseek-v4-flash"
-USER_AGENT = "kitai-api-mcp/1.0"
+USER_AGENT = "kitai-api-mcp/1.0.1"
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 
@@ -40,7 +40,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
         raise _RedirectRefused(
-            f"Refusing redirect to {newurl}: the API key is only sent to the configured HTTPS endpoint."
+            "Refusing API redirect: the key is only sent to https://api.kitai-api.ru."
         )
 
 mcp = MCPServer(
@@ -51,42 +51,38 @@ mcp = MCPServer(
         "Gemini and Grok. Payment in rubles."
     ),
     website_url="https://kitai-api.ru",
-    version="1.0.0",
+    version="1.0.1",
 )
 
 
 def _base_url() -> str:
-    raw = os.environ.get("KITAI_BASE_URL", DEFAULT_BASE_URL).strip().rstrip("/")
-    if not raw or any(ord(ch) < 32 for ch in raw):
-        raise _ConfigError("KITAI_BASE_URL is empty or contains control characters")
-
-    try:
-        parsed = urllib.parse.urlsplit(raw)
-    except ValueError as exc:
-        raise _ConfigError("KITAI_BASE_URL is not a valid URL") from exc
-
-    if parsed.scheme.lower() != "https":
-        raise _ConfigError("KITAI_BASE_URL must use the https:// scheme")
-    if not parsed.hostname:
-        raise _ConfigError("KITAI_BASE_URL must include a host")
-    if not parsed.hostname.isascii():
-        raise _ConfigError("KITAI_BASE_URL host must be ASCII; use punycode for an IDN")
-    if "%" in parsed.hostname:
-        raise _ConfigError("KITAI_BASE_URL host must not be percent-encoded")
-    if parsed.username is not None or parsed.password is not None:
-        raise _ConfigError("KITAI_BASE_URL must not include a username or password")
-    if parsed.query or parsed.fragment:
-        raise _ConfigError("KITAI_BASE_URL must not include a query or fragment")
-    try:
-        parsed.port
-    except ValueError as exc:
-        raise _ConfigError("KITAI_BASE_URL has an invalid port") from exc
-
-    return urllib.parse.urlunsplit(("https", parsed.netloc, parsed.path, "", ""))
+    # The public connector is not a generic proxy. Normalize only the official
+    # origin (with or without the OpenAI SDK's /v1 suffix).
+    raw = os.environ.get("KITAI_BASE_URL", DEFAULT_BASE_URL)
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        raise _ConfigError("KITAI_BASE_URL must use the official HTTPS endpoint")
+    if raw.strip().rstrip("/") not in (DEFAULT_BASE_URL, DEFAULT_BASE_URL + "/v1"):
+        raise _ConfigError(
+            "KITAI_BASE_URL must be https://api.kitai-api.ru (optional /v1 suffix)"
+        )
+    return DEFAULT_BASE_URL
 
 
 def _api_key() -> str:
-    return os.environ.get("KITAI_API_KEY", "").strip()
+    key = os.environ.get("KITAI_API_KEY", "").strip()
+    if not key or key == "sk-kitai-your-key":
+        raise _ConfigError(
+            "Set KITAI_API_KEY to a real key issued at https://app.kitai-api.ru."
+        )
+    # Do not impose an undocumented length or prefix; the gateway validates
+    # the credential. Reject characters unsafe in an HTTP Bearer header.
+    if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", key):
+        raise _ConfigError("KITAI_API_KEY contains invalid header characters")
+    return key
+
+
+def _redact_key(body: str, key: str) -> str:
+    return body.replace(key, "[REDACTED]")
 
 
 def _read_body(response: Any, limit: int = MAX_RESPONSE_BYTES) -> str:
@@ -103,14 +99,8 @@ def _read_body(response: Any, limit: int = MAX_RESPONSE_BYTES) -> str:
 def _http_request(path: str, payload: dict[str, Any] | None = None) -> tuple[int, str]:
     """Call the public API and return (status, body). Status 0 means no HTTP response."""
 
-    key = _api_key()
-    if not key:
-        return 0, (
-            "KITAI_API_KEY is not set. Create a key at https://app.kitai-api.ru "
-            "and pass it in the environment."
-        )
-
     try:
+        key = _api_key()
         base_url = _base_url()
     except _ConfigError as exc:
         return 0, str(exc)
@@ -131,13 +121,13 @@ def _http_request(path: str, payload: dict[str, Any] | None = None) -> tuple[int
 
     try:
         with opener.open(request, timeout=300) as response:
-            return response.status, _read_body(response)
+            return response.status, _redact_key(_read_body(response), key)
     except _RedirectRefused as exc:
         return 0, str(exc)
     except urllib.error.HTTPError as exc:
-        return exc.code, _read_body(exc)
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        return 0, f"Request failed: {exc}"
+        return exc.code, _redact_key(_read_body(exc), key)
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return 0, "Request failed: check network connectivity and API status."
 
 
 def _build_messages(prompt: str, system: str = "") -> list[dict[str, str]]:

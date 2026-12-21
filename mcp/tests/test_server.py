@@ -1,5 +1,6 @@
 import io
 import json
+import urllib.error
 import urllib.request
 
 import pytest
@@ -145,3 +146,89 @@ def test_redirects_are_refused():
             request, None, 302, "Found", {}, "https://evil.example/v1/models"
         )
 
+
+
+def test_base_url_accepts_sdk_suffix(monkeypatch):
+    monkeypatch.setenv("KITAI_BASE_URL", "https://api.kitai-api.ru/v1/")
+    assert server._base_url() == "https://api.kitai-api.ru"
+
+
+@pytest.mark.parametrize("endpoint", [
+    "https://example.com",
+    "https://api.kitai-api.ru.example.com",
+    "https://api.kitai-api.ru:444",
+    "https://api.kitai-api.ru/custom",
+    "https://api.kitai-api.ru\n",
+])
+def test_unofficial_endpoint_never_opens_connection(monkeypatch, endpoint):
+    monkeypatch.setenv("KITAI_BASE_URL", endpoint)
+    monkeypatch.setenv("KITAI_API_KEY", "sk-test")
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a: pytest.fail("network call"))
+    status, body = server._http_request("/v1/models")
+    assert status == 0
+    assert "sk-test" not in body
+
+
+@pytest.mark.parametrize("key", ["", "sk-kitai-your-key", "sk-test\nother", "sk test", "ключ"])
+def test_invalid_key_never_opens_connection(monkeypatch, key):
+    monkeypatch.setenv("KITAI_API_KEY", key)
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a: pytest.fail("network call"))
+    assert server._http_request("/v1/models")[0] == 0
+
+
+def test_authenticated_request_is_limited_to_official_origin(monkeypatch):
+    key = "sk-test-secret"
+    monkeypatch.setenv("KITAI_API_KEY", " " + key + " ")
+    monkeypatch.setenv("KITAI_BASE_URL", "https://api.kitai-api.ru/v1")
+    requests = []
+
+    class Response(io.BytesIO):
+        status = 200
+
+    class Opener:
+        def open(self, request, timeout):
+            requests.append(request)
+            return Response(json.dumps({"data": [], "echo": key}).encode())
+
+    def build_opener(handler):
+        assert isinstance(handler, server._NoRedirect)
+        return Opener()
+
+    monkeypatch.setattr(urllib.request, "build_opener", build_opener)
+    status, body = server._http_request("/v1/models")
+    assert status == 200 and key not in body and "[REDACTED]" in body
+    status, _ = server._http_request("/v1/chat/completions", {"model": "m"})
+    assert status == 200
+    assert [(r.full_url, r.get_method()) for r in requests] == [
+        ("https://api.kitai-api.ru/v1/models", "GET"),
+        ("https://api.kitai-api.ru/v1/chat/completions", "POST"),
+    ]
+    assert all(r.get_header("Authorization") == "Bearer " + key for r in requests)
+    assert key.encode() not in requests[1].data
+
+
+def test_http_error_does_not_echo_key(monkeypatch):
+    key = "sk-test-secret"
+    monkeypatch.setenv("KITAI_API_KEY", key)
+    monkeypatch.delenv("KITAI_BASE_URL", raising=False)
+
+    class Opener:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(
+                request.full_url, 401, "Unauthorized", {},
+                io.BytesIO(json.dumps({"error": {"message": "Invalid " + key}}).encode()),
+            )
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a: Opener())
+    result = server.kitai_models()
+    assert "401" in result and "[REDACTED]" in result and key not in result
+
+
+def test_redirect_message_does_not_echo_target():
+    handler = server._NoRedirect()
+    request = urllib.request.Request("https://api.kitai-api.ru/v1/models")
+    with pytest.raises(server._RedirectRefused) as exc:
+        handler.redirect_request(
+            request, None, 302, "Found", {}, "https://evil.example/?key=sk-test-secret"
+        )
+    assert "sk-test-secret" not in str(exc.value)

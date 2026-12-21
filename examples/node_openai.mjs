@@ -1,16 +1,22 @@
 // One request through the OpenAI SDK.
 // Install: npm install openai
-// Run:     KITAI_API_KEY=sk-kitai-... node node_openai.mjs
+// Run after injecting KITAI_API_KEY: node node_openai.mjs
 
 import OpenAI from "openai";
 
+const key = process.env.KITAI_API_KEY?.trim();
+if (!key || key === "sk-kitai-your-key") {
+  console.error("Set KITAI_API_KEY to a real key from https://app.kitai-api.ru");
+  process.exit(1);
+}
+
 const client = new OpenAI({
   baseURL: "https://api.kitai-api.ru/v1",
-  apiKey: process.env.KITAI_API_KEY,
+  apiKey: key,
 });
 
 const answer = await client.chat.completions.create({
-  model: "deepseek-v4-flash",
+  model: process.env.KITAI_MODEL || "deepseek-v4-flash",
   messages: [{ role: "user", content: "Hello" }],
 });
 

@@ -18,6 +18,9 @@ The production service at `api.kitai-api.ru` has its own perimeter. Do not run s
 
 ## API keys
 
-- Never commit a real key. The only key in this repository is the placeholder `sk-kitai-your-key`.
-- If a key leaks, revoke it in the console at [app.kitai-api.ru](https://app.kitai-api.ru) and issue a new one.
-- The MCP server sends the key only to the configured HTTPS endpoint. It refuses non-HTTPS URLs and any redirect, so the key cannot be forwarded to another host.
+- Never commit a real key. Public examples use placeholders only.
+- Issue separate restricted-budget keys per integration. Keep keys in a secret manager or private process environment; do not put real keys in frontend code, shared configs, command history or issue reports.
+- MCP client 1.0.1 accepts only the official HTTPS origin `https://api.kitai-api.ru` (an optional /v1 suffix is normalized). HTTP redirects are refused. The local process sends the key in the Authorization header, not in MCP tool arguments.
+- The client masks exact occurrences of the configured key in HTTP response bodies and avoids returning raw transport errors. This is a safeguard, not a guarantee against disclosure by a compromised client or secret store.
+- Revoke a leaked key in the [console](https://app.kitai-api.ru) and issue a new one. Rotate affected credentials even if the leaked file is subsequently deleted.
+- The service's account authentication, server-side key storage and provider credentials are outside this repository's scope.

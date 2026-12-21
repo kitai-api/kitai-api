@@ -17,3 +17,9 @@ video/*.webm
 
 video/audio.wav
 video/shots/
+
+# Local MCP client configuration may contain API keys.
+.mcp.json
+.cursor/mcp.json
+.vscode/mcp.json
+claude_desktop_config.json
